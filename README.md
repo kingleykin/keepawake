@@ -161,7 +161,7 @@ No. KeepAwake only goes online to check for updates, by downloading `latest.json
 | Setting | Default | |
 |---|---|---|
 | Launch at login | Off | Starts hidden in the tray. |
-| Turn on at login | Off | Switches keep-awake on after login, with the time and mode you picked. Needs launch at login. Not when the battery guard would switch it straight off. |
+| Turn on at login | Off | Switches keep-awake on after login, with the time and mode you picked. Needs launch at login. Not on battery when the battery guard is set for that (unplugged, or below 20%), and not when an "until" time passed less than 8 hours ago; a notification says why. |
 | Close button hides to tray | On | Otherwise closing the window quits. |
 | Notifications | On | One notification when the timer runs out, when the battery guard switches keep-awake off, and once for each new version. |
 | On battery | Keep awake | Or switch off when the charger is unplugged, or when the battery drops below 20% while on battery. Only a change while KeepAwake is on counts, so switching it on when already low works. Greyed out on computers without a battery. |

@@ -155,7 +155,7 @@ Không. App chỉ kết nối mạng để kiểm tra bản mới (tải file `l
 | Mục | Mặc định | |
 |---|---|---|
 | Khởi động cùng hệ thống | Tắt | Chạy ẩn ở khay. |
-| Tự bật giữ thức khi đăng nhập | Tắt | Bật giữ thức sau khi đăng nhập, với thời gian và chế độ đang chọn. Cần bật khởi động cùng hệ thống. Không tự bật khi chế độ bảo vệ pin sẽ tắt ngay. |
+| Tự bật giữ thức khi đăng nhập | Tắt | Bật giữ thức sau khi đăng nhập, với thời gian và chế độ đang chọn. Cần bật khởi động cùng hệ thống. Không tự bật khi máy đang chạy pin mà chế độ bảo vệ pin đặt cho trường hợp đó (rút sạc, hoặc dưới 20%), và khi giờ hẹn "đến" vừa qua trong vòng 8 giờ; có thông báo cho biết lý do. |
 | Nút đóng sẽ ẩn xuống tray | Bật | Nếu tắt, đóng cửa sổ là thoát app. |
 | Thông báo | Bật | Một thông báo khi hết giờ, khi bảo vệ pin tự tắt giữ thức, và một lần cho mỗi bản mới. |
 | Khi dùng pin | Vẫn giữ thức | Hoặc tự tắt khi rút sạc, hoặc khi pin xuống dưới 20% lúc đang chạy pin. Chỉ tính khi tình trạng thay đổi lúc KeepAwake đang bật, nên bật khi pin đã yếu vẫn được. Bị mờ trên máy không có pin. |
