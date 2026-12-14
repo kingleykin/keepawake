@@ -6,7 +6,8 @@ mod power;
 mod settings;
 mod tray;
 
-use std::path::PathBuf;
+use std::fs;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -50,6 +51,21 @@ const MAX_REMAINING_MS: u64 = 24 * 3_600_000;
 const POWER_CHECK_INTERVAL: Duration = Duration::from_secs(30);
 /// "Below 20%" means below this.
 const LOW_BATTERY_PERCENT: u8 = 20;
+/// Right after login the OS may refuse a keep-awake request, e.g. while the
+/// Linux session bus is still starting. Try this many times in all, which
+/// covers about half a minute.
+const LOGIN_START_ATTEMPTS: u32 = 6;
+/// How long to wait before trying again.
+const LOGIN_START_RETRY: Duration = Duration::from_secs(5);
+/// "Until a time" at login: a timer longer than this means the time already
+/// passed today (within the last 8 hours), and would run on until tomorrow.
+const LOGIN_UNTIL_MAX_MS: u64 = 16 * 3_600_000;
+/// Written next to the settings just before an update installs. The relaunch
+/// after an update keeps the arguments of the old process, `--hidden` too, so
+/// without it the relaunch would look like a launch at login.
+const UPDATE_MARKER: &str = "update-restart";
+/// A mark older than this was left behind by an update that never restarted.
+const UPDATE_MARKER_MAX_AGE_MS: u64 = 10 * 60_000;
 
 /// Why the battery guard switched keep-awake off.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -97,6 +113,77 @@ fn battery_should_stop(guard: BatteryGuard, previous: Power, current: Power) -> 
             (on_battery && low && was_fine).then_some(StopReason::LowBattery)
         }
     }
+}
+
+/// Why a launch at login did not switch keep-awake on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum LoginSkip {
+    /// "Turn on at login" is off.
+    NotAsked,
+    /// On battery, with the battery guard set to "when unplugged".
+    OnBattery,
+    /// On battery below 20%, with the battery guard set to "below 20%".
+    LowBattery,
+    /// "Until" a time that passed a little while ago: the timer would run
+    /// until the same time tomorrow.
+    TimePassed,
+}
+
+impl LoginSkip {
+    /// What to tell the user, if anything.
+    fn text(self) -> Option<Text> {
+        match self {
+            LoginSkip::NotAsked => None,
+            LoginSkip::OnBattery => Some(Text::LoginOnBattery),
+            LoginSkip::LowBattery => Some(Text::LoginLowBattery),
+            LoginSkip::TimePassed => Some(Text::LoginTimePassed),
+        }
+    }
+}
+
+/// Whether a launch at login should switch keep-awake on by itself. Not when
+/// the user did not ask for it, and not on battery when the battery guard is
+/// set for the situation the computer is already in: the guard itself only
+/// reacts to a change, but someone who wants to save the battery when
+/// unplugged would not want a computer that starts on battery to stay awake.
+/// `power` is `None` when the battery could not be read or there is none; then
+/// the user's choice stands.
+fn login_skip<Tz: TimeZone>(
+    settings: &Settings,
+    power: Option<Power>,
+    now: &DateTime<Tz>,
+) -> Option<LoginSkip> {
+    if !settings.activate_on_login {
+        return Some(LoginSkip::NotAsked);
+    }
+    if let Some(power) = power {
+        let on_battery = power.on_battery == Some(true);
+        match settings.battery_guard {
+            BatteryGuard::Off => {}
+            BatteryGuard::Unplugged if on_battery => return Some(LoginSkip::OnBattery),
+            BatteryGuard::Unplugged => {}
+            BatteryGuard::Below20 => {
+                if on_battery && power.percent.is_some_and(|p| p < LOW_BATTERY_PERCENT) {
+                    return Some(LoginSkip::LowBattery);
+                }
+            }
+        }
+    }
+    let until = settings.use_custom && matches!(settings.custom, Some(Custom::Until { .. }));
+    if until && countdown(settings, now).is_some_and(|c| c.total_ms > LOGIN_UNTIL_MAX_MS) {
+        return Some(LoginSkip::TimePassed);
+    }
+    None
+}
+
+/// Whether this launch follows an update that was just installed. Removes the
+/// mark either way, so it counts once.
+fn take_update_marker(path: &Path, now: u64) -> bool {
+    let written = fs::read_to_string(path)
+        .ok()
+        .and_then(|text| text.trim().parse::<u64>().ok());
+    let _ = fs::remove_file(path);
+    written.is_some_and(|at| at <= now && now - at < UPDATE_MARKER_MAX_AGE_MS)
 }
 
 /// A running timer.
@@ -290,6 +377,7 @@ pub struct Snapshot {
     pub language: Language,
     pub close_to_tray: bool,
     pub autostart: bool,
+    pub activate_on_login: bool,
     pub notify_when_done: bool,
     pub show_time_in_menu_bar: bool,
     pub shortcut: bool,
@@ -414,6 +502,7 @@ fn snapshot(app: &AppHandle) -> Snapshot {
         language: settings.language,
         close_to_tray: settings.close_to_tray,
         autostart,
+        activate_on_login: settings.activate_on_login,
         notify_when_done: settings.notify_when_done,
         show_time_in_menu_bar: settings.show_time_in_menu_bar,
         shortcut: settings.shortcut,
@@ -643,9 +732,14 @@ fn select_custom(app: &AppHandle, custom: Custom) -> Result<(), String> {
 
 /// Tell the user that keep-awake switched itself off, and why, if they want to know.
 fn notify_off(app: &AppHandle, why: Text) {
+    notify_if_wanted(app, why);
+}
+
+/// Show `text` as a notification if the user wants notifications.
+fn notify_if_wanted(app: &AppHandle, text: Text) {
     let settings = lock(&app.state::<AppState>().settings).clone();
     if settings.notify_when_done {
-        notify(app, i18n::text(settings.language, why));
+        notify(app, i18n::text(settings.language, text));
     }
 }
 
@@ -818,6 +912,63 @@ fn hide_window(app: &AppHandle) {
 fn quit(app: &AppHandle) {
     stop(app);
     app.exit(0);
+}
+
+/// Switch keep-awake on after a launch at login, if the user asked for that,
+/// with the mode and timer they last picked. A refused request is tried again
+/// a few times, unless the user has done something in the meantime: started
+/// or stopped it themselves, which clears the error or starts a new session.
+fn activate_at_login(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    let settings = lock(&state.settings).clone();
+    // `--hidden` from anywhere but the login item, e.g. typed by hand.
+    if !*lock(&state.autostart) {
+        eprintln!("turn on at login: skipped (launch at login is off)");
+        return;
+    }
+    let power = if settings.battery_guard == BatteryGuard::Off {
+        None
+    } else {
+        power::read().ok().flatten()
+    };
+    if let Some(skip) = login_skip(&settings, power, &Local::now()) {
+        eprintln!("turn on at login: skipped ({skip:?})");
+        if let Some(text) = skip.text() {
+            notify_if_wanted(app, text);
+        }
+        return;
+    }
+    eprintln!("turn on at login: trying");
+    let mut tried: Option<u64> = None;
+    for attempt in 0..LOGIN_START_ATTEMPTS {
+        if attempt > 0 {
+            std::thread::sleep(LOGIN_START_RETRY);
+        }
+        let started = {
+            let _op = lock(&state.op);
+            {
+                let session = lock(&state.session);
+                let untouched = match tried {
+                    None => !session.active,
+                    Some(generation) => session.generation == generation && session.error.is_some(),
+                };
+                if !untouched {
+                    return;
+                }
+            }
+            start_locked(&state);
+            let session = lock(&state.session);
+            tried = Some(session.generation);
+            session.active
+        };
+        publish(app);
+        if started {
+            eprintln!("turn on at login: on");
+            return;
+        }
+    }
+    eprintln!("turn on at login: refused");
+    notify_if_wanted(app, Text::LoginFailed);
 }
 
 /// Run tray actions off the main thread so a slow OS call never freezes the menu bar.
@@ -1008,12 +1159,24 @@ async fn install_update(app: AppHandle) -> Result<(), String> {
     let update = lock(&app.state::<AppState>().update)
         .clone()
         .ok_or("no update to install")?;
-    update
-        .download_and_install(|_, _| {}, || {})
-        .await
-        .map_err(|e| e.to_string())?;
+    // Written first: on Windows the installer quits the app and starts the new
+    // version itself, so nothing after `download_and_install` runs there.
+    let marker = update_marker_path(&app);
+    if let Err(e) = fs::write(&marker, now_ms().to_string()) {
+        eprintln!("could not mark the update: {e}");
+    }
+    if let Err(e) = update.download_and_install(|_, _| {}, || {}).await {
+        let _ = fs::remove_file(&marker);
+        return Err(e.to_string());
+    }
     stop(&app);
     app.restart();
+}
+
+fn update_marker_path(app: &AppHandle) -> PathBuf {
+    app.state::<AppState>()
+        .settings_path
+        .with_file_name(UPDATE_MARKER)
 }
 
 #[tauri::command]
@@ -1027,6 +1190,12 @@ async fn set_autostart(app: AppHandle, enabled: bool) -> Result<Snapshot, String
     .map_err(|e| e.to_string())?;
     *lock(&app.state::<AppState>().autostart) = launcher.is_enabled().unwrap_or(enabled);
     Ok(publish(&app))
+}
+
+#[tauri::command]
+async fn set_activate_on_login(app: AppHandle, enabled: bool) -> Snapshot {
+    update_settings(&app, |s| s.activate_on_login = enabled);
+    publish(&app)
 }
 
 #[tauri::command]
@@ -1091,8 +1260,13 @@ pub fn run() {
             });
             spawn_update_checks(handle.clone());
 
+            // Read on every launch, so a mark never outlives the launch it was for.
+            let after_update = take_update_marker(&update_marker_path(&handle), now_ms());
             if std::env::args().any(|arg| arg == HIDDEN_ARG) {
                 hide_window(&handle);
+                if !after_update {
+                    in_background(&handle, activate_at_login);
+                }
             } else {
                 show_window(&handle);
             }
@@ -1117,6 +1291,7 @@ pub fn run() {
             set_language,
             set_close_to_tray,
             set_autostart,
+            set_activate_on_login,
             set_notify_when_done,
             set_show_time_in_menu_bar,
             set_shortcut,
@@ -1498,6 +1673,120 @@ mod tests {
         }
         assert!(session.active);
         None
+    }
+
+    /// Whether a launch at login at noon would switch keep-awake on.
+    fn should_activate_at_login(settings: &Settings, power: Option<Power>) -> bool {
+        login_skip(settings, power, &at(12, 0, 0)).is_none()
+    }
+
+    #[test]
+    fn login_start_needs_the_setting() {
+        let off = Settings::default();
+        assert!(!off.activate_on_login, "off by default");
+        assert!(!should_activate_at_login(&off, None));
+        assert!(!should_activate_at_login(&off, Some(plugged(100))));
+        assert_eq!(
+            login_skip(&off, None, &at(12, 0, 0)),
+            Some(LoginSkip::NotAsked)
+        );
+        assert!(LoginSkip::NotAsked.text().is_none(), "no notification");
+
+        let on = Settings {
+            activate_on_login: true,
+            ..Settings::default()
+        };
+        assert!(should_activate_at_login(&on, None));
+        assert!(should_activate_at_login(&on, Some(battery(5))), "no guard");
+    }
+
+    #[test]
+    fn login_start_respects_the_battery_guard() {
+        use BatteryGuard::*;
+        let with = |guard| Settings {
+            activate_on_login: true,
+            battery_guard: guard,
+            ..Settings::default()
+        };
+        let unknown = Power {
+            on_battery: None,
+            percent: None,
+        };
+
+        assert!(should_activate_at_login(
+            &with(Unplugged),
+            Some(plugged(50))
+        ));
+        assert!(!should_activate_at_login(
+            &with(Unplugged),
+            Some(battery(90))
+        ));
+        assert!(should_activate_at_login(&with(Unplugged), Some(unknown)));
+        assert!(should_activate_at_login(&with(Unplugged), None));
+
+        assert!(should_activate_at_login(&with(Below20), Some(plugged(5))));
+        assert!(should_activate_at_login(&with(Below20), Some(battery(20))));
+        assert!(!should_activate_at_login(&with(Below20), Some(battery(19))));
+        assert!(should_activate_at_login(&with(Below20), Some(unknown)));
+        assert!(should_activate_at_login(&with(Below20), None));
+
+        let now = at(12, 0, 0);
+        assert_eq!(
+            login_skip(&with(Unplugged), Some(battery(90)), &now),
+            Some(LoginSkip::OnBattery)
+        );
+        assert_eq!(
+            login_skip(&with(Below20), Some(battery(19)), &now),
+            Some(LoginSkip::LowBattery)
+        );
+    }
+
+    #[test]
+    fn login_start_skips_an_until_time_that_just_passed() {
+        let until = |hour, minute| Settings {
+            activate_on_login: true,
+            ..with_custom(Custom::Until { hour, minute })
+        };
+        // Until 18:00, logging in at 19:00: it would run until tomorrow.
+        assert_eq!(
+            login_skip(&until(18, 0), None, &at(19, 0, 0)),
+            Some(LoginSkip::TimePassed)
+        );
+        // Until 18:00, logging in in the morning: today, as meant.
+        assert_eq!(login_skip(&until(18, 0), None, &at(8, 0, 0)), None);
+        // Until 00:30, logging in late in the evening: an hour and a half.
+        assert_eq!(login_skip(&until(0, 30), None, &at(23, 0, 0)), None);
+        // A saved "until" time is ignored while a preset is chosen.
+        let preset = Settings {
+            use_custom: false,
+            ..until(18, 0)
+        };
+        assert_eq!(login_skip(&preset, None, &at(19, 0, 0)), None);
+    }
+
+    #[test]
+    fn an_update_mark_counts_once_and_only_while_fresh() {
+        let dir = std::env::temp_dir().join(format!("keepawake-marker-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join(UPDATE_MARKER);
+        let now = 1_000_000_000;
+
+        assert!(!take_update_marker(&path, now), "no mark");
+
+        fs::write(&path, (now - 60_000).to_string()).unwrap();
+        assert!(take_update_marker(&path, now), "written a minute ago");
+        assert!(!path.exists(), "removed");
+        assert!(!take_update_marker(&path, now), "counts once");
+
+        fs::write(&path, (now - UPDATE_MARKER_MAX_AGE_MS).to_string()).unwrap();
+        assert!(!take_update_marker(&path, now), "too old");
+        assert!(!path.exists(), "an old mark is removed too");
+
+        fs::write(&path, "not a time").unwrap();
+        assert!(!take_update_marker(&path, now));
+        assert!(!path.exists());
+
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]

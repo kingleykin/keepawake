@@ -273,6 +273,9 @@ footer {
   min-height: 38px;
   border-bottom: 1px solid var(--line);
 }
+/* A choice that depends on the row above it. */
+.opt.sub { padding-left: 16px; }
+.opt.disabled > span { opacity: 0.5; }
 
 kbd {
   margin-left: 4px;

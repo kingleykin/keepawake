@@ -66,6 +66,8 @@ pub struct Settings {
     pub show_time_in_menu_bar: bool,
     pub shortcut: bool,
     pub battery_guard: BatteryGuard,
+    /// Switch keep-awake on when the app starts at login. Needs launch at login.
+    pub activate_on_login: bool,
     /// The newest version the user has been told about, so each one is announced once.
     pub announced_update: Option<String>,
 }
@@ -85,6 +87,9 @@ impl Default for Settings {
             // layouts, and ⌥⌘K opens Firefox's Web Console.
             shortcut: false,
             battery_guard: BatteryGuard::Off,
+            // Off until asked for: a computer that never sleeps after login can
+            // surprise people and drain a laptop.
+            activate_on_login: false,
             announced_update: None,
         }
     }
@@ -153,6 +158,7 @@ mod tests {
             show_time_in_menu_bar: false,
             shortcut: true,
             battery_guard: BatteryGuard::Below20,
+            activate_on_login: true,
             announced_update: Some("1.2.0".into()),
         };
         save(&path, &settings).unwrap();
@@ -184,6 +190,10 @@ mod tests {
         assert!(loaded.shortcut);
         assert_eq!(loaded.announced_update, None, "nothing announced yet");
         assert_eq!(loaded.battery_guard, BatteryGuard::Off);
+        assert!(
+            !loaded.activate_on_login,
+            "older settings files do not switch on at login"
+        );
     }
 
     #[test]

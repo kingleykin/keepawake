@@ -81,6 +81,28 @@ jobs:
         if: runner.os == 'Linux'
         run: xvfb-run -a dbus-run-session -- scripts/smoke-launch.sh src-tauri/target/debug/keepawake-app
 
+      # As the login item starts it, with "Turn on at login" switched on.
+      # The runner has no power service to accept the request, so this checks
+      # that the app tried, not that it succeeded.
+      - name: Launch the app at login (virtual display)
+        if: runner.os == 'Linux'
+        run: |
+          dir="${XDG_CONFIG_HOME:-$HOME/.config}/io.github.kingleykin.keepawake"
+          autostart="$HOME/.config/autostart/KeepAwake.desktop"
+          mkdir -p "$dir" "$(dirname "$autostart")"
+          echo '{"activateOnLogin": true}' > "$dir/settings.json"
+          # What "Launch at login" writes. The app only checks that it exists.
+          printf '[Desktop Entry]\nType=Application\nName=KeepAwake\n' > "$autostart"
+          status=0
+          out=$(xvfb-run -a dbus-run-session -- scripts/smoke-launch.sh src-tauri/target/debug/keepawake-app 10 --hidden) || status=$?
+          echo "$out"
+          rm "$dir/settings.json" "$autostart"
+          [ "$status" -eq 0 ] || exit "$status"
+          if ! grep -q "turn on at login: trying" <<<"$out"; then
+            echo "Turn on at login did not run"
+            exit 1
+          fi
+
       - name: Launch the app
         if: runner.os == 'Windows'
         shell: pwsh
