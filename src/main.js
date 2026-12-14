@@ -13,6 +13,13 @@
   const IS_MAC = /Mac/.test(navigator.userAgent);
   const SHORTCUT_KEYS = IS_MAC ? "⌥⌘K" : "Ctrl+Alt+K";
 
+  // The system draws glass behind the window on macOS and Windows 11; the page
+  // paints a solid background everywhere else (see tokens.css). Guess until the
+  // first state arrives, so a Windows 10 window never shows through.
+  const root = document.documentElement;
+  root.dataset.platform = IS_MAC ? "macos" : /Windows/.test(navigator.userAgent) ? "windows" : "linux";
+  root.classList.toggle("solid", !IS_MAC);
+
   const $ = (id) => document.getElementById(id);
   const el = {
     home: $("home"),
@@ -91,7 +98,9 @@
 
   function renderStatic() {
     const t = strings();
-    document.documentElement.lang = state.language;
+    root.lang = state.language;
+    root.dataset.platform = state.platform;
+    root.classList.toggle("solid", !state.glass);
     document.querySelectorAll("[data-i18n]").forEach((node) => {
       node.textContent = t[node.dataset.i18n];
     });

@@ -1,41 +1,4 @@
-:root {
-  color-scheme: light dark;
-  --bg: #ffffff;
-  --fg: #111827;
-  --muted: #6b7280;
-  --line: #e5e7eb;
-  --chip: #f3f4f6;
-  --chip-hover: #e5e7eb;
-  --chip-on: #111827;
-  --chip-on-fg: #ffffff;
-  --accent: #16a34a;
-  --accent-fg: #ffffff;
-  --off: #9ca3af;
-  --off-soft: #e5e7eb;
-  --danger: #dc2626;
-  --danger-soft: #fee2e2;
-  --focus: #2563eb;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #161b26;
-    --fg: #f3f4f6;
-    --muted: #9ca3af;
-    --line: #273043;
-    --chip: #1f2735;
-    --chip-hover: #2a3345;
-    --chip-on: #f3f4f6;
-    --chip-on-fg: #111827;
-    --accent: #22c55e;
-    --accent-fg: #052e16;
-    --off: #6b7280;
-    --off-soft: #273043;
-    --danger: #f87171;
-    --danger-soft: #3b1d1d;
-    --focus: #60a5fa;
-  }
-}
+/* Layout and controls. Colours come from tokens.css. */
 
 * { box-sizing: border-box; }
 
@@ -43,13 +6,15 @@ html, body {
   margin: 0;
   height: 100%;
   overflow: hidden;
-  background: var(--bg);
-  color: var(--fg);
-  font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Ubuntu, Cantarell, Roboto, sans-serif;
+  color: var(--text);
+  font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", "Noto Sans", Ubuntu, Cantarell, Roboto, sans-serif;
   -webkit-user-select: none;
   user-select: none;
   cursor: default;
 }
+/* The system glass shows through "--window" and the faint "--wash". */
+html { background: var(--window); }
+body { background: var(--wash); }
 
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
@@ -61,7 +26,7 @@ button { cursor: pointer; }
   flex-direction: column;
   height: 100%;
   margin: 0;
-  padding: 8px 16px 0;
+  padding: 8px 12px 0;
 }
 
 .topbar {
@@ -72,19 +37,24 @@ button { cursor: pointer; }
   min-height: 28px;
 }
 
+/* macOS draws the window buttons over the page, in the top bar's row. */
+:root[data-platform="macos"] .view { padding-top: 0; }
+:root[data-platform="macos"] .topbar { min-height: 32px; }
+:root[data-platform="macos"] #settings .topbar { padding-left: 64px; }
+
 .icon-btn {
+  position: relative;
   width: 28px;
   height: 28px;
   display: grid;
   place-items: center;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--muted);
 }
-.icon-btn:hover { background: var(--chip); color: var(--fg); }
+.icon-btn:hover { background: var(--hover); color: var(--text); }
 .icon-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; }
-.icon-btn { position: relative; }
 .icon-btn.has-update::after {
   content: "";
   position: absolute;
@@ -96,12 +66,22 @@ button { cursor: pointer; }
   background: var(--accent);
 }
 
+/* ---- cards ---- */
+
+.group {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
 /* ---- big toggle ---- */
 
 .toggle {
   position: relative;
-  width: 132px;
-  height: 132px;
+  width: 124px;
+  height: 124px;
   margin: 0 auto 6px;
   padding: 0;
   border: 0;
@@ -111,9 +91,9 @@ button { cursor: pointer; }
   place-items: center;
   flex: none;
 }
-.toggle .ring { position: absolute; inset: 0; transform: rotate(-90deg); }
+.toggle .ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
 .ring circle { fill: none; stroke-width: 5; }
-.ring .track { stroke: var(--off-soft); }
+.ring .track { stroke: var(--track); }
 .ring .progress {
   stroke: var(--accent);
   stroke-linecap: round;
@@ -122,30 +102,34 @@ button { cursor: pointer; }
   transition: stroke-dashoffset 0.9s linear, opacity 0.2s;
 }
 .face {
-  width: 108px;
-  height: 108px;
+  width: 102px;
+  height: 102px;
+  border: 1px solid var(--border);
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: var(--off-soft);
+  background: var(--surface);
   color: var(--off);
-  transition: background 0.2s, color 0.2s, box-shadow 0.2s, transform 0.1s;
+  transition: background 0.2s, color 0.2s, border-color 0.2s, box-shadow 0.2s, transform 0.1s;
 }
-.toggle:hover .face { filter: brightness(0.97); }
+.toggle:hover .face { background: var(--hover); }
 .toggle:active .face { transform: scale(0.97); }
-.face svg { width: 52px; height: 52px; }
+.face svg { width: 50px; height: 50px; }
 .cup-body { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linejoin: round; }
 .cup-line, .cup-steam { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
 .cup-steam { opacity: 0; transition: opacity 0.2s; }
 
-.toggle.on .face {
+.toggle.on .face,
+.toggle.on:hover .face {
+  border-color: transparent;
   background: var(--accent);
   color: var(--accent-fg);
   box-shadow: 0 8px 24px color-mix(in srgb, var(--accent) 35%, transparent);
 }
 .toggle.on .cup-body { fill: currentColor; }
 .toggle.on .cup-steam { opacity: 1; }
-.toggle.error .face { background: var(--danger-soft); color: var(--danger); }
+.toggle.error .face,
+.toggle.error:hover .face { border-color: transparent; background: var(--danger-bg); color: var(--danger); }
 .toggle[aria-busy="true"] { cursor: progress; }
 
 .status {
@@ -165,7 +149,7 @@ button { cursor: pointer; }
   align-items: center;
   justify-content: center;
   gap: 8px;
-  margin: 2px 0 6px;
+  margin: 2px 0 2px;
   min-height: 22px;
 }
 .detail {
@@ -191,7 +175,6 @@ button { cursor: pointer; }
 
 /* ---- sections ---- */
 
-section { margin-top: 6px; }
 h1 { margin: 0; font-size: 15px; }
 h2 {
   margin: 0 0 6px;
@@ -208,31 +191,35 @@ h2 {
   gap: 6px;
 }
 .chip {
-  padding: 5px 0;
-  border: 0;
-  border-radius: 999px;
-  background: var(--chip);
+  padding: 4px 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-capsule);
+  background: var(--control);
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
 }
 .chip.wide {
   grid-column: span 2;
-  padding: 5px 8px;
+  padding: 4px 8px;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.chip:hover { background: var(--chip-hover); }
-.chip.extend { flex: none; padding: 2px 8px; font-size: 11px; }
+.chip:hover { background: var(--hover); }
+.chip.extend { flex: none; padding: 1px 8px; font-size: 11px; }
 .chip:disabled { opacity: 0.5; cursor: default; }
-.chip:disabled:hover { background: var(--chip); }
-.chip[aria-checked="true"] { background: var(--chip-on); color: var(--chip-on-fg); }
+.chip:disabled:hover { background: var(--control); }
+.chip[aria-checked="true"],
+.chip[aria-checked="true"]:hover {
+  border-color: var(--selected-border);
+  background: var(--selected-tint);
+}
 
 .radio {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  padding: 4px 0;
+  padding: 3px 0;
 }
 .radio input { margin: 2px 0 0; accent-color: var(--accent); }
 .radio small { color: var(--muted); }
@@ -242,8 +229,7 @@ footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 0;
-  border-top: 1px solid var(--line);
+  padding: 6px 0;
   color: var(--muted);
   font-size: 12px;
 }
@@ -254,15 +240,16 @@ footer {
   margin: 0 -4px;
   background: transparent;
   color: var(--muted);
-  border-radius: 4px;
+  border-radius: var(--radius-key);
 }
-.link:hover { color: var(--fg); }
+.link:hover { color: var(--text); }
 
 /* ---- settings ---- */
 
 /* Scrolls instead of cutting off rows when there are more than fit. */
 #settings { overflow-y: auto; }
-#settings .topbar { justify-content: flex-start; margin-bottom: 8px; }
+#settings .topbar { justify-content: flex-start; }
+#settings .group { padding-top: 0; padding-bottom: 0; }
 
 .opt {
   display: flex;
@@ -271,15 +258,18 @@ footer {
   gap: 12px;
   padding: 6px 0;
   min-height: 38px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--separator);
 }
+.group > .opt:last-child { border-bottom: 0; }
+/* The update row is a card of its own. */
+#settings .opt.group { padding: 6px 10px; border-bottom: 1px solid var(--border); }
 
 kbd {
   margin-left: 4px;
   padding: 1px 5px;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  background: var(--chip);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-key);
+  background: var(--control);
   color: var(--muted);
   font: inherit;
   font-size: 11px;
@@ -290,9 +280,9 @@ kbd {
 
 select {
   padding: 4px 6px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--chip);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--control);
 }
 
 .switch {
@@ -302,8 +292,8 @@ select {
   width: 38px;
   height: 22px;
   margin: 0;
-  border-radius: 999px;
-  background: var(--off-soft);
+  border-radius: var(--radius-capsule);
+  background: var(--track);
   position: relative;
   transition: background 0.15s;
 }
@@ -327,19 +317,19 @@ select {
 .danger {
   margin-top: 12px;
   padding: 8px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-row);
+  background: var(--control);
   color: var(--danger);
   font-weight: 600;
 }
-.danger:hover { background: var(--danger-soft); }
+.danger:hover { background: var(--danger-bg); }
 
 .primary {
   flex: none;
   padding: 5px 12px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-capsule);
   background: var(--accent);
   color: var(--accent-fg);
   font-weight: 600;
@@ -354,23 +344,26 @@ select {
   inset: 0;
   display: flex;
   align-items: flex-end;
-  background: rgba(0, 0, 0, 0.35);
+  padding: 8px;
+  background: rgba(0, 0, 0, 0.3);
 }
 .sheet-card {
   width: 100%;
   padding: 14px 16px 12px;
-  border-radius: 12px 12px 0 0;
-  background: var(--bg);
-  box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.2);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  /* Stays solid: it sits over the page, not over the glass. */
+  background: var(--solid-surface);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.25);
 }
 .radio.pick { align-items: center; padding: 6px 0; }
 .radio.pick input[type="radio"] { margin: 0; }
 .field {
   min-width: 0;
   padding: 4px 6px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--chip);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--control);
   -webkit-user-select: text;
   user-select: text;
 }

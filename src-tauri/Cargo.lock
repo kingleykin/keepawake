@@ -2159,6 +2159,7 @@ dependencies = [
  "chrono",
  "chrono-tz",
  "keepawake",
+ "objc2-app-kit",
  "objc2-core-foundation",
  "objc2-io-kit",
  "serde",

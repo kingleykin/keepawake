@@ -1,5 +1,6 @@
 //! KeepAwake: keep the computer from sleeping, from a small window or the tray.
 
+mod appearance;
 mod awake;
 mod i18n;
 mod power;
@@ -19,6 +20,7 @@ use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut,
 use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_updater::{Update, UpdaterExt};
 
+use appearance::Platform;
 use awake::{Awake, Mode};
 use i18n::{Language, Text};
 use power::Power;
@@ -301,6 +303,10 @@ pub struct Snapshot {
     pub shortcut_may_fail: bool,
     /// Version of a newer release, if one was found.
     pub update: Option<String>,
+    pub platform: Platform,
+    /// Whether the system draws glass behind the window. When it doesn't, the
+    /// page paints a solid background.
+    pub glass: bool,
     /// Which session this is, for the timer thread. The window does not need it.
     #[serde(skip)]
     generation: u64,
@@ -423,6 +429,8 @@ fn snapshot(app: &AppHandle) -> Snapshot {
         shortcut_error,
         shortcut_may_fail: on_wayland(),
         update,
+        platform: appearance::PLATFORM,
+        glass: appearance::glass(),
         generation: session.generation,
     };
     drop(session);
@@ -1080,6 +1088,7 @@ pub fn run() {
                 power_check: Mutex::new(()),
             });
 
+            appearance::refresh();
             let handle = app.handle().clone();
             let tray = tray::Tray::new(&handle, &snapshot(&handle))?;
             *lock(&app.state::<AppState>().tray) = Some(tray);
@@ -1098,14 +1107,21 @@ pub fn run() {
             }
             Ok(())
         })
-        .on_window_event(|window, event| {
-            if let WindowEvent::CloseRequested { api, .. } = event {
+        .on_window_event(|window, event| match event {
+            WindowEvent::CloseRequested { api, .. } => {
                 let close_to_tray = lock(&window.state::<AppState>().settings).close_to_tray;
                 if close_to_tray {
                     api.prevent_close();
                     hide_window(window.app_handle());
                 }
             }
+            // "Reduce transparency" may have changed while the window was away.
+            WindowEvent::Focused(true) => {
+                if appearance::refresh() {
+                    publish(window.app_handle());
+                }
+            }
+            _ => {}
         })
         .invoke_handler(tauri::generate_handler![
             get_state,
