@@ -1,0 +1,101 @@
+/* Colours and radii for the window. Taken from Klipp's Liquid Glass look:
+ * the system draws the glass behind the window (see the tauri.*.conf.json
+ * files). Cards and controls get a fill of at least 90 %. Some text sits on the
+ * window itself (the status, the countdown, the footer), so the page lays a
+ * half-strength wash over the glass to keep that text readable over any
+ * wallpaper. Linux, Windows 10, "reduce transparency", "increase contrast" and
+ * Windows contrast themes use the solid colours instead. */
+
+:root {
+  color-scheme: light dark;
+
+  --window: transparent;
+  --wash: rgb(241 243 255 / 0.5);
+
+  --surface: rgb(249 250 255 / 0.90);
+  --control: rgb(255 255 255 / 0.94);
+  --hover: rgb(239 241 252 / 0.96);
+
+  --text: #181b28;
+  --muted: #555b6e;
+  /* Green while keeping awake, like the tray icon. */
+  --accent: #16a34a;
+  --accent-fg: #ffffff;
+  --off: #8b90a0;
+  --track: rgb(70 77 112 / 0.16);
+  --focus: #007aff;
+  /* The chosen time: a full-strength outline (3.9:1 against white) and blue
+   * text, so it does not rely on a faint tint alone. */
+  --selected-tint: rgb(0 122 255 / 0.16);
+  --selected-border: #007aff;
+  --selected-text: #0050b8;
+
+  --border: rgb(70 77 112 / 0.16);
+  --separator: rgb(0 0 0 / 0.08);
+
+  --danger: #a82432;
+  --danger-bg: #ffe5e9;
+
+  --solid-window: #f2f3f8;
+  --solid-surface: #f9faff;
+  --solid-control: #ffffff;
+  --solid-hover: #eef0f9;
+
+  --radius-card: 12px;
+  --radius-row: 10px;
+  --radius-control: 8px;
+  --radius-capsule: 999px;
+  --radius-key: 4px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --wash: rgb(16 18 30 / 0.5);
+
+    --surface: rgb(37 41 54 / 0.90);
+    --control: rgb(42 46 61 / 0.94);
+    --hover: rgb(48 53 71 / 0.96);
+
+    --text: #f4f5ff;
+    --muted: #a3a8b7;
+    --accent: #22c55e;
+    --accent-fg: #052e16;
+    --off: #8a8fa0;
+    --track: rgb(255 255 255 / 0.14);
+    --focus: #0a84ff;
+    --selected-tint: rgb(10 132 255 / 0.24);
+    --selected-border: #0a84ff;
+    --selected-text: #9ccbff;
+
+    --border: rgb(255 255 255 / 0.16);
+    --separator: rgb(255 255 255 / 0.10);
+
+    --danger: #ff9caa;
+    --danger-bg: #472c36;
+
+    --solid-window: #1b1e28;
+    --solid-surface: #252936;
+    --solid-control: #2a2e3d;
+    --solid-hover: #303547;
+  }
+}
+
+/* Solid colours: Linux (no system glass), Windows 10 and "reduce transparency",
+ * which the app reports with the "solid" class. */
+:root.solid,
+:root[data-platform="linux"] {
+  --window: var(--solid-window);
+  --wash: var(--solid-window);
+  --surface: var(--solid-surface);
+  --control: var(--solid-control);
+  --hover: var(--solid-hover);
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  :root {
+    --window: var(--solid-window);
+    --wash: var(--solid-window);
+    --surface: var(--solid-surface);
+    --control: var(--solid-control);
+    --hover: var(--solid-hover);
+  }
+}

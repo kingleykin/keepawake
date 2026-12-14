@@ -4,11 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>KeepAwake</title>
+  <link rel="stylesheet" href="tokens.css">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <main id="home" class="view">
-    <div class="topbar">
+    <div class="topbar" data-tauri-drag-region>
       <button id="open-settings" class="icon-btn" type="button" data-i18n-label="settings">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
       </button>
@@ -33,12 +34,12 @@
       <button id="extend" class="chip extend" type="button" data-i18n="extend" data-i18n-label="extendLabel" hidden></button>
     </div>
 
-    <section aria-labelledby="duration-label">
+    <section class="group" aria-labelledby="duration-label">
       <h2 id="duration-label" data-i18n="duration"></h2>
       <div id="durations" class="chips"></div>
     </section>
 
-    <section aria-labelledby="mode-label">
+    <section class="group" aria-labelledby="mode-label">
       <h2 id="mode-label" data-i18n="mode"></h2>
       <label class="radio">
         <input type="radio" name="mode" value="display">
@@ -57,61 +58,65 @@
   </main>
 
   <section id="settings" class="view" hidden>
-    <div class="topbar">
+    <div class="topbar" data-tauri-drag-region>
       <button id="back" class="link back" type="button">‹ <span data-i18n="back"></span></button>
-      <h1 data-i18n="settings"></h1>
+      <h1 data-i18n="settings" data-tauri-drag-region></h1>
     </div>
 
-    <label class="opt">
-      <span data-i18n="launchAtLogin"></span>
-      <input id="autostart" class="switch" type="checkbox" role="switch">
-    </label>
-    <label id="activate-on-login-opt" class="opt sub">
-      <span>
-        <span data-i18n="activateOnLogin"></span>
-        <small class="note-line" data-i18n="activateOnLoginNote"></small>
-      </span>
-      <input id="activate-on-login" class="switch" type="checkbox" role="switch">
-    </label>
-    <label class="opt">
-      <span data-i18n="closeToTray"></span>
-      <input id="close-to-tray" class="switch" type="checkbox" role="switch">
-    </label>
-    <label class="opt">
-      <span data-i18n="notifyWhenDone"></span>
-      <input id="notify" class="switch" type="checkbox" role="switch">
-    </label>
-    <label class="opt">
-      <span>
-        <span data-i18n="batteryGuard"></span>
-        <small id="battery-note" class="note-line" hidden></small>
-      </span>
-      <select id="battery-guard">
-        <option value="off" data-i18n="batteryOff"></option>
-        <option value="unplugged" data-i18n="batteryUnplugged"></option>
-        <option value="below20" data-i18n="batteryBelow20"></option>
-      </select>
-    </label>
-    <label id="menu-bar-time-opt" class="opt" hidden>
-      <span data-i18n="menuBarTime"></span>
-      <input id="menu-bar-time" class="switch" type="checkbox" role="switch">
-    </label>
-    <label class="opt">
-      <span>
-        <span data-i18n="shortcut"></span> <kbd id="shortcut-keys"></kbd>
-        <small id="shortcut-error" class="error-line" hidden></small>
-        <small id="shortcut-note" class="note-line" data-i18n="shortcutWayland" hidden></small>
-      </span>
-      <input id="shortcut" class="switch" type="checkbox" role="switch">
-    </label>
-    <label class="opt">
-      <span data-i18n="language"></span>
-      <select id="language">
-        <option value="en">English</option>
-        <option value="vi">Tiếng Việt</option>
-      </select>
-    </label>
-    <div id="update" class="opt update" hidden>
+    <div class="group">
+      <label class="opt">
+        <span data-i18n="launchAtLogin"></span>
+        <input id="autostart" class="switch" type="checkbox" role="switch">
+      </label>
+      <label id="activate-on-login-opt" class="opt sub">
+        <span>
+          <span data-i18n="activateOnLogin"></span>
+          <small class="note-line" data-i18n="activateOnLoginNote"></small>
+        </span>
+        <input id="activate-on-login" class="switch" type="checkbox" role="switch">
+      </label>
+      <label class="opt">
+        <span data-i18n="closeToTray"></span>
+        <input id="close-to-tray" class="switch" type="checkbox" role="switch">
+      </label>
+      <label class="opt">
+        <span data-i18n="notifyWhenDone"></span>
+        <input id="notify" class="switch" type="checkbox" role="switch">
+      </label>
+    </div>
+    <div class="group">
+      <label class="opt">
+        <span>
+          <span data-i18n="batteryGuard"></span>
+          <small id="battery-note" class="note-line" hidden></small>
+        </span>
+        <select id="battery-guard">
+          <option value="off" data-i18n="batteryOff"></option>
+          <option value="unplugged" data-i18n="batteryUnplugged"></option>
+          <option value="below20" data-i18n="batteryBelow20"></option>
+        </select>
+      </label>
+      <label id="menu-bar-time-opt" class="opt" hidden>
+        <span data-i18n="menuBarTime"></span>
+        <input id="menu-bar-time" class="switch" type="checkbox" role="switch">
+      </label>
+      <label class="opt">
+        <span>
+          <span data-i18n="shortcut"></span> <kbd id="shortcut-keys"></kbd>
+          <small id="shortcut-error" class="error-line" hidden></small>
+          <small id="shortcut-note" class="note-line" data-i18n="shortcutWayland" hidden></small>
+        </span>
+        <input id="shortcut" class="switch" type="checkbox" role="switch">
+      </label>
+      <label class="opt">
+        <span data-i18n="language"></span>
+        <select id="language">
+          <option value="en">English</option>
+          <option value="vi">Tiếng Việt</option>
+        </select>
+      </label>
+    </div>
+    <div id="update" class="group opt update" hidden>
       <span id="update-text"></span>
       <button id="install" class="primary" type="button" data-i18n="install"></button>
     </div>

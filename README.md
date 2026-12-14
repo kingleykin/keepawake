@@ -40,6 +40,7 @@
 - **Lives in the tray.** The menu shows the countdown and lets you pick a time, which also switches keep-awake on.
 - **Launch at login.** Starts quietly in the tray. Optionally switch keep-awake on as soon as you log in, with the time and mode you picked. Off by default.
 - **Updates.** A new version shows in Settings and the tray menu, with one notification if notifications are on. It installs only when you press Install.
+- **Native look.** Liquid Glass on macOS 26 (a frosted background on older macOS), Mica on Windows 11, and a plain background on Windows 10, Linux, or when the system asks for less transparency.
 - **English and Vietnamese.** English is the default. Change it in Settings.
 - **Small.** Built with [Tauri](https://tauri.app) and Rust. The installer is a few megabytes.
 - **Honest status.** "Keeping awake" only shows after the operating system has accepted the request. If it refuses, you see the error instead.
