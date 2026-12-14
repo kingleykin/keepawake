@@ -278,6 +278,9 @@ footer {
 .group > .opt:last-child { border-bottom: 0; }
 /* The update row is a card of its own. */
 #settings .opt.group { padding: 6px 10px; border-bottom: 1px solid var(--border); }
+/* A choice that depends on the row above it. */
+.opt.sub { padding-left: 16px; }
+.opt.disabled > span { opacity: 0.5; }
 
 kbd {
   margin-left: 4px;

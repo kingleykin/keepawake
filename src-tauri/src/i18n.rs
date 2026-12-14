@@ -22,6 +22,10 @@ pub enum Text {
     TimeUp,
     Unplugged,
     LowBattery,
+    LoginOnBattery,
+    LoginLowBattery,
+    LoginTimePassed,
+    LoginFailed,
 }
 
 pub fn text(lang: Language, key: Text) -> &'static str {
@@ -46,6 +50,20 @@ pub fn text(lang: Language, key: Text) -> &'static str {
         (Vi, Unplugged) => "KeepAwake đã tự tắt vì máy đã rút sạc",
         (En, LowBattery) => "KeepAwake switched off because the battery is below 20%",
         (Vi, LowBattery) => "KeepAwake đã tự tắt vì pin dưới 20%",
+        (En, LoginOnBattery) => {
+            "KeepAwake did not switch on at login because the computer is on battery"
+        }
+        (Vi, LoginOnBattery) => "KeepAwake không tự bật khi đăng nhập vì máy đang chạy pin",
+        (En, LoginLowBattery) => {
+            "KeepAwake did not switch on at login because the battery is below 20%"
+        }
+        (Vi, LoginLowBattery) => "KeepAwake không tự bật khi đăng nhập vì pin dưới 20%",
+        (En, LoginTimePassed) => {
+            "KeepAwake did not switch on at login because the time you picked has passed"
+        }
+        (Vi, LoginTimePassed) => "KeepAwake không tự bật khi đăng nhập vì đã qua giờ bạn chọn",
+        (En, LoginFailed) => "KeepAwake could not switch on at login",
+        (Vi, LoginFailed) => "KeepAwake không bật được khi đăng nhập",
     }
 }
 
