@@ -1116,10 +1116,8 @@ pub fn run() {
                 }
             }
             // "Reduce transparency" may have changed while the window was away.
-            WindowEvent::Focused(true) => {
-                if appearance::refresh() {
-                    publish(window.app_handle());
-                }
+            WindowEvent::Focused(true) if appearance::refresh() => {
+                publish(window.app_handle());
             }
             _ => {}
         })
