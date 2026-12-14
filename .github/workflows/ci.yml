@@ -81,6 +81,16 @@ jobs:
         if: runner.os == 'Linux'
         run: xvfb-run -a dbus-run-session -- scripts/smoke-launch.sh src-tauri/target/debug/keepawake-app
 
+      # As the login item starts it, with "Turn on at login" switched on.
+      - name: Launch the app at login (virtual display)
+        if: runner.os == 'Linux'
+        run: |
+          dir="${XDG_CONFIG_HOME:-$HOME/.config}/io.github.kingleykin.keepawake"
+          mkdir -p "$dir"
+          echo '{"activateOnLogin": true}' > "$dir/settings.json"
+          xvfb-run -a dbus-run-session -- scripts/smoke-launch.sh src-tauri/target/debug/keepawake-app 10 --hidden
+          rm "$dir/settings.json"
+
       - name: Launch the app
         if: runner.os == 'Windows'
         shell: pwsh

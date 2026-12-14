@@ -24,6 +24,8 @@
     extend: $("extend"),
     durations: $("durations"),
     autostart: $("autostart"),
+    activateOnLoginOpt: $("activate-on-login-opt"),
+    activateOnLogin: $("activate-on-login"),
     closeToTray: $("close-to-tray"),
     notify: $("notify"),
     batteryGuard: $("battery-guard"),
@@ -117,6 +119,11 @@
       radio.checked = radio.value === state.mode;
     });
     el.autostart.checked = state.autostart;
+    // Turning on at login only happens when the app launches at login. The
+    // choice is kept while launch at login is off, so it comes back with it.
+    el.activateOnLogin.checked = state.activateOnLogin;
+    el.activateOnLogin.disabled = !state.autostart;
+    el.activateOnLoginOpt.classList.toggle("disabled", !state.autostart);
     el.closeToTray.checked = state.closeToTray;
     el.notify.checked = state.notifyWhenDone;
     el.batteryGuard.value = state.batteryGuard;
@@ -349,6 +356,9 @@
   $("github").addEventListener("click", () => tauri.opener.openUrl(REPO_URL));
   el.autostart.addEventListener("change", () =>
     call("set_autostart", { enabled: el.autostart.checked }).then(render)
+  );
+  el.activateOnLogin.addEventListener("change", () =>
+    call("set_activate_on_login", { enabled: el.activateOnLogin.checked })
   );
   el.closeToTray.addEventListener("change", () =>
     call("set_close_to_tray", { enabled: el.closeToTray.checked })

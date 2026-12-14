@@ -38,7 +38,7 @@
 - **Keyboard shortcut.** ⌥⌘K on macOS, Ctrl+Alt+K on Windows and Linux, from any app. Off by default; switch it on in Settings.
 - **Two modes.** Keep the display on, or keep only the system awake and let the screen turn off.
 - **Lives in the tray.** The menu shows the countdown and lets you pick a time, which also switches keep-awake on.
-- **Launch at login.** Starts quietly in the tray.
+- **Launch at login.** Starts quietly in the tray. Optionally switch keep-awake on as soon as you log in, with the time and mode you picked. Off by default.
 - **Updates.** A new version shows in Settings and the tray menu, with one notification if notifications are on. It installs only when you press Install.
 - **English and Vietnamese.** English is the default. Change it in Settings.
 - **Small.** Built with [Tauri](https://tauri.app) and Rust. The installer is a few megabytes.
@@ -161,6 +161,7 @@ No. KeepAwake only goes online to check for updates, by downloading `latest.json
 | Setting | Default | |
 |---|---|---|
 | Launch at login | Off | Starts hidden in the tray. |
+| Turn on at login | Off | Switches keep-awake on after login, with the time and mode you picked. Needs launch at login. Not when the battery guard would switch it straight off. |
 | Close button hides to tray | On | Otherwise closing the window quits. |
 | Notifications | On | One notification when the timer runs out, when the battery guard switches keep-awake off, and once for each new version. |
 | On battery | Keep awake | Or switch off when the charger is unplugged, or when the battery drops below 20% while on battery. Only a change while KeepAwake is on counts, so switching it on when already low works. Greyed out on computers without a battery. |

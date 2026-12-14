@@ -50,6 +50,11 @@ const MAX_REMAINING_MS: u64 = 24 * 3_600_000;
 const POWER_CHECK_INTERVAL: Duration = Duration::from_secs(30);
 /// "Below 20%" means below this.
 const LOW_BATTERY_PERCENT: u8 = 20;
+/// Right after login the OS may refuse a keep-awake request, e.g. while the
+/// Linux session bus is still starting. Try this many times in all.
+const LOGIN_START_ATTEMPTS: u32 = 3;
+/// How long to wait before trying again.
+const LOGIN_START_RETRY: Duration = Duration::from_secs(5);
 
 /// Why the battery guard switched keep-awake off.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -95,6 +100,27 @@ fn battery_should_stop(guard: BatteryGuard, previous: Power, current: Power) -> 
             let was_fine = previous.on_battery == Some(false)
                 || previous.percent.is_some_and(|p| p >= LOW_BATTERY_PERCENT);
             (on_battery && low && was_fine).then_some(StopReason::LowBattery)
+        }
+    }
+}
+
+/// Whether a launch at login should switch keep-awake on by itself: only when
+/// the user asked for it, and not when the battery guard would switch it
+/// straight off. `power` is `None` when the battery could not be read or there
+/// is none; then the guard has nothing to go on and the user's choice stands.
+fn should_activate_at_login(settings: &Settings, power: Option<Power>) -> bool {
+    if !settings.activate_on_login {
+        return false;
+    }
+    let Some(power) = power else {
+        return true;
+    };
+    let on_battery = power.on_battery == Some(true);
+    match settings.battery_guard {
+        BatteryGuard::Off => true,
+        BatteryGuard::Unplugged => !on_battery,
+        BatteryGuard::Below20 => {
+            !(on_battery && power.percent.is_some_and(|p| p < LOW_BATTERY_PERCENT))
         }
     }
 }
@@ -290,6 +316,7 @@ pub struct Snapshot {
     pub language: Language,
     pub close_to_tray: bool,
     pub autostart: bool,
+    pub activate_on_login: bool,
     pub notify_when_done: bool,
     pub show_time_in_menu_bar: bool,
     pub shortcut: bool,
@@ -414,6 +441,7 @@ fn snapshot(app: &AppHandle) -> Snapshot {
         language: settings.language,
         close_to_tray: settings.close_to_tray,
         autostart,
+        activate_on_login: settings.activate_on_login,
         notify_when_done: settings.notify_when_done,
         show_time_in_menu_bar: settings.show_time_in_menu_bar,
         shortcut: settings.shortcut,
@@ -820,6 +848,50 @@ fn quit(app: &AppHandle) {
     app.exit(0);
 }
 
+/// Switch keep-awake on after a launch at login, if the user asked for that,
+/// with the mode and timer they last picked. A refused request is tried again
+/// a few times, unless the user has done something in the meantime: started
+/// or stopped it themselves, which clears the error or starts a new session.
+fn activate_at_login(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    let settings = lock(&state.settings).clone();
+    let power = if settings.battery_guard == BatteryGuard::Off {
+        None
+    } else {
+        power::read().ok().flatten()
+    };
+    if !should_activate_at_login(&settings, power) {
+        return;
+    }
+    let mut tried: Option<u64> = None;
+    for attempt in 0..LOGIN_START_ATTEMPTS {
+        if attempt > 0 {
+            std::thread::sleep(LOGIN_START_RETRY);
+        }
+        let started = {
+            let _op = lock(&state.op);
+            {
+                let session = lock(&state.session);
+                let untouched = match tried {
+                    None => !session.active,
+                    Some(generation) => session.generation == generation && session.error.is_some(),
+                };
+                if !untouched {
+                    return;
+                }
+            }
+            start_locked(&state);
+            let session = lock(&state.session);
+            tried = Some(session.generation);
+            session.active
+        };
+        publish(app);
+        if started {
+            return;
+        }
+    }
+}
+
 /// Run tray actions off the main thread so a slow OS call never freezes the menu bar.
 fn in_background(app: &AppHandle, job: impl FnOnce(&AppHandle) + Send + 'static) {
     let app = app.clone();
@@ -1030,6 +1102,12 @@ async fn set_autostart(app: AppHandle, enabled: bool) -> Result<Snapshot, String
 }
 
 #[tauri::command]
+async fn set_activate_on_login(app: AppHandle, enabled: bool) -> Snapshot {
+    update_settings(&app, |s| s.activate_on_login = enabled);
+    publish(&app)
+}
+
+#[tauri::command]
 fn hide_to_tray(app: AppHandle) {
     hide_window(&app);
 }
@@ -1093,6 +1171,7 @@ pub fn run() {
 
             if std::env::args().any(|arg| arg == HIDDEN_ARG) {
                 hide_window(&handle);
+                in_background(&handle, activate_at_login);
             } else {
                 show_window(&handle);
             }
@@ -1117,6 +1196,7 @@ pub fn run() {
             set_language,
             set_close_to_tray,
             set_autostart,
+            set_activate_on_login,
             set_notify_when_done,
             set_show_time_in_menu_bar,
             set_shortcut,
@@ -1498,6 +1578,52 @@ mod tests {
         }
         assert!(session.active);
         None
+    }
+
+    #[test]
+    fn login_start_needs_the_setting() {
+        let off = Settings::default();
+        assert!(!off.activate_on_login, "off by default");
+        assert!(!should_activate_at_login(&off, None));
+        assert!(!should_activate_at_login(&off, Some(plugged(100))));
+
+        let on = Settings {
+            activate_on_login: true,
+            ..Settings::default()
+        };
+        assert!(should_activate_at_login(&on, None));
+        assert!(should_activate_at_login(&on, Some(battery(5))), "no guard");
+    }
+
+    #[test]
+    fn login_start_respects_the_battery_guard() {
+        use BatteryGuard::*;
+        let with = |guard| Settings {
+            activate_on_login: true,
+            battery_guard: guard,
+            ..Settings::default()
+        };
+        let unknown = Power {
+            on_battery: None,
+            percent: None,
+        };
+
+        assert!(should_activate_at_login(
+            &with(Unplugged),
+            Some(plugged(50))
+        ));
+        assert!(!should_activate_at_login(
+            &with(Unplugged),
+            Some(battery(90))
+        ));
+        assert!(should_activate_at_login(&with(Unplugged), Some(unknown)));
+        assert!(should_activate_at_login(&with(Unplugged), None));
+
+        assert!(should_activate_at_login(&with(Below20), Some(plugged(5))));
+        assert!(should_activate_at_login(&with(Below20), Some(battery(20))));
+        assert!(!should_activate_at_login(&with(Below20), Some(battery(19))));
+        assert!(should_activate_at_login(&with(Below20), Some(unknown)));
+        assert!(should_activate_at_login(&with(Below20), None));
     }
 
     #[test]

@@ -6,6 +6,13 @@ All notable changes to KeepAwake are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Settings → "Turn on at login" switches keep-awake on when KeepAwake starts at
+  login, with the time and mode you picked. It needs "Launch at login" and is off by
+  default. It stays off when the battery guard would switch it straight off, and a
+  request the system refuses right after login is tried again up to three times.
+
 ## [1.2.0] - 2026-11-25
 
 ### Added
