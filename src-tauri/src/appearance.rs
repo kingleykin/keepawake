@@ -2,8 +2,8 @@
 //!
 //! The window asks for Liquid Glass on macOS and Mica on Windows 11 (see
 //! tauri.macos.conf.json and tauri.windows.conf.json). Where the system draws
-//! nothing (Linux, Windows 10, "reduce transparency" turned on) the page paints
-//! a solid background instead, so it needs to know.
+//! nothing (Linux, Windows 10, "reduce transparency" turned on, a Windows
+//! contrast theme) the page paints a solid background instead, so it needs to know.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -67,7 +67,31 @@ fn system_glass() -> bool {
         w!("EnableTransparency"),
     )
     .unwrap_or(1);
-    build >= 22000 && transparency != 0
+    build >= 22000 && transparency != 0 && !high_contrast()
+}
+
+/// Settings > Accessibility > Contrast themes. Windows draws no Mica then.
+#[cfg(windows)]
+fn high_contrast() -> bool {
+    use windows::Win32::UI::Accessibility::{HCF_HIGHCONTRASTON, HIGHCONTRASTW};
+    use windows::Win32::UI::WindowsAndMessaging::{
+        SystemParametersInfoW, SPI_GETHIGHCONTRAST, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS,
+    };
+
+    let mut info = HIGHCONTRASTW {
+        cbSize: std::mem::size_of::<HIGHCONTRASTW>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: `info` is a HIGHCONTRASTW with its size filled in, as the call asks.
+    let read = unsafe {
+        SystemParametersInfoW(
+            SPI_GETHIGHCONTRAST,
+            info.cbSize,
+            Some((&mut info as *mut HIGHCONTRASTW).cast()),
+            SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
+        )
+    };
+    read.is_ok() && info.dwFlags.contains(HCF_HIGHCONTRASTON)
 }
 
 #[cfg(windows)]
@@ -135,6 +159,26 @@ mod tests {
             (Platform::Linux, "\"linux\""),
         ] {
             assert_eq!(serde_json::to_string(&platform).unwrap(), name);
+        }
+    }
+
+    /// The macOS and Windows files replace the whole window list, so each keeps
+    /// a full copy of the window. A change to the base window must reach them.
+    #[test]
+    fn platform_windows_match_the_base_window() {
+        let window = |text: &str| {
+            let config: serde_json::Value = serde_json::from_str(text).unwrap();
+            config["app"]["windows"][0].as_object().unwrap().clone()
+        };
+        let base = window(include_str!("../tauri.conf.json"));
+        for (name, text) in [
+            ("macos", include_str!("../tauri.macos.conf.json")),
+            ("windows", include_str!("../tauri.windows.conf.json")),
+        ] {
+            let copy = window(text);
+            for (key, value) in &base {
+                assert_eq!(copy.get(key), Some(value), "{name}: window \"{key}\"");
+            }
         }
     }
 

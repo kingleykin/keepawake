@@ -40,7 +40,7 @@ button { cursor: pointer; }
 /* macOS draws the window buttons over the page, in the top bar's row. */
 :root[data-platform="macos"] .view { padding-top: 0; }
 :root[data-platform="macos"] .topbar { min-height: 32px; }
-:root[data-platform="macos"] #settings .topbar { padding-left: 64px; }
+:root[data-platform="macos"] #settings .topbar { padding-left: 76px; }
 
 .icon-btn {
   position: relative;
@@ -212,7 +212,10 @@ h2 {
 .chip[aria-checked="true"],
 .chip[aria-checked="true"]:hover {
   border-color: var(--selected-border);
+  /* Doubles the outline without changing the chip's size. */
+  box-shadow: inset 0 0 0 1px var(--selected-border);
   background: var(--selected-tint);
+  color: var(--selected-text);
 }
 
 .radio {
@@ -248,7 +251,19 @@ footer {
 
 /* Scrolls instead of cutting off rows when there are more than fit. */
 #settings { overflow-y: auto; }
-#settings .topbar { justify-content: flex-start; }
+/* Stays put while the settings scroll, so the rows never slide under the
+ * macOS window buttons and the window can still be dragged. */
+#settings .topbar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  justify-content: flex-start;
+  margin: 0 -12px;
+  padding: 0 12px;
+  background: var(--wash);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
 #settings .group { padding-top: 0; padding-bottom: 0; }
 
 .opt {

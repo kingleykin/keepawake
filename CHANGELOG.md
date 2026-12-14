@@ -11,9 +11,10 @@ All notable changes to KeepAwake are listed here. The format follows
 - New look, in the style of Klipp: the window sits on Liquid Glass on macOS 26
   (the frosted sidebar material on older macOS) and on Mica on Windows 11. The
   timer and mode sit on cards, the selected time is tinted blue, and Settings is
-  split into two cards. Windows 10, Linux and "Reduce transparency" (macOS) or
-  "Transparency effects" turned off (Windows) get the same layout on a solid
-  background. The window can be dragged by its top bar.
+  split into two cards. Windows 10, Linux, "Reduce transparency" and "Increase
+  contrast" (macOS), and "Transparency effects" turned off or a contrast theme
+  (Windows) get the same layout on a solid background. The window can be
+  dragged by its top bar, which stays in place while Settings scrolls.
 
 ## [1.2.0] - 2026-11-25
 

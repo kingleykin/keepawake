@@ -1,14 +1,16 @@
 /* Colours and radii for the window. Taken from Klipp's Liquid Glass look:
  * the system draws the glass behind the window (see the tauri.*.conf.json
- * files), the page adds only a faint wash, and anything with text on it gets a
- * fill of at least 90 % so it stays readable over any wallpaper.
- * Linux, Windows 10 and "reduce transparency" use the solid colours instead. */
+ * files). Cards and controls get a fill of at least 90 %. Some text sits on the
+ * window itself (the status, the countdown, the footer), so the page lays a
+ * half-strength wash over the glass to keep that text readable over any
+ * wallpaper. Linux, Windows 10, "reduce transparency", "increase contrast" and
+ * Windows contrast themes use the solid colours instead. */
 
 :root {
   color-scheme: light dark;
 
   --window: transparent;
-  --wash: rgb(241 243 255 / 0.08);
+  --wash: rgb(241 243 255 / 0.5);
 
   --surface: rgb(249 250 255 / 0.90);
   --control: rgb(255 255 255 / 0.94);
@@ -22,8 +24,11 @@
   --off: #8b90a0;
   --track: rgb(70 77 112 / 0.16);
   --focus: #007aff;
-  --selected-tint: rgb(0 122 255 / 0.14);
-  --selected-border: rgb(0 122 255 / 0.55);
+  /* The chosen time: a full-strength outline (3.9:1 against white) and blue
+   * text, so it does not rely on a faint tint alone. */
+  --selected-tint: rgb(0 122 255 / 0.16);
+  --selected-border: #007aff;
+  --selected-text: #0050b8;
 
   --border: rgb(70 77 112 / 0.16);
   --separator: rgb(0 0 0 / 0.08);
@@ -45,7 +50,7 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --wash: rgb(16 18 30 / 0.08);
+    --wash: rgb(16 18 30 / 0.5);
 
     --surface: rgb(37 41 54 / 0.90);
     --control: rgb(42 46 61 / 0.94);
@@ -58,8 +63,9 @@
     --off: #8a8fa0;
     --track: rgb(255 255 255 / 0.14);
     --focus: #0a84ff;
-    --selected-tint: rgb(10 132 255 / 0.20);
-    --selected-border: rgb(10 132 255 / 0.65);
+    --selected-tint: rgb(10 132 255 / 0.24);
+    --selected-border: #0a84ff;
+    --selected-text: #9ccbff;
 
     --border: rgb(255 255 255 / 0.16);
     --separator: rgb(255 255 255 / 0.10);
@@ -84,7 +90,7 @@
   --control: var(--solid-control);
   --hover: var(--solid-hover);
 }
-@media (prefers-reduced-transparency: reduce) {
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
   :root {
     --window: var(--solid-window);
     --wash: var(--solid-window);
